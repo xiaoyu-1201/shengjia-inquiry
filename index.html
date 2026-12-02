@@ -1082,7 +1082,7 @@ function renderModels(){
 function mPick(g,s){if(g!==mG)mSubAll=false;mG=g;mS=s;mShown=60;drawModels()}
 function drawModels(){
   const a=document.activeElement, fk=a&&a.closest&&a.closest("#view-models [data-k],#view-models [data-f]")?(a.dataset.k||a.dataset.f):null;
-  const raw=$("mq").value.trim(), q=mNorm(raw), gs=$("mGroups"), ss=$("mSubs"), gl=gs.scrollLeft, sl=ss.dataset.g==mG?ss.scrollLeft:0;
+  const raw=$("mq").value.trim(), q=mNorm(raw), ws=raw.split(/\s+/).map(mNorm).filter(Boolean), hit=x=>ws.every(w=>mQ(x).includes(w)), gs=$("mGroups"), ss=$("mSubs"), gl=gs.scrollLeft, sl=ss.dataset.g==mG?ss.scrollLeft:0;
   const chip=(on,f,click,html)=>`<button class="cat ${on?"on":""}" data-f="${f}" aria-pressed="${on}" onclick="${click}">${html}</button>`;
   gs.innerHTML=[chip(mG<0,"g-1","mPick(-1,-1)",`全部（${CAT_N.toLocaleString()}）`),...CATALOG.map((g,i)=>chip(mG===i,"g"+i,`mPick(${i},-1)`,`${esc(g[0])}（${G_N[i].toLocaleString()}）`))].join("");
   if(mG<0)ss.innerHTML="";else{const subs=CATALOG[mG][1],cut=mSubAll||mS>=M_SUBS||subs.length<=M_SUBS+2?subs.length:M_SUBS;
@@ -1091,9 +1091,9 @@ function drawModels(){
   // 重畫按鈕時保留左右捲動位置；選到的分類在畫面外（例如從別頁帶過來）就捲進來
   const keep=(row,left)=>{row.scrollLeft=left;const o=row.querySelector(".on"),r=row.getBoundingClientRect(),b=o&&o.getBoundingClientRect();if(b&&(b.left<r.left||b.right>r.right))row.scrollLeft+=b.left-r.left-16};
   keep(gs,gl);ss.dataset.g=mG;keep(ss,sl);
-  const hits=CAT_ITEMS.filter(x=>(mG<0||x.g===mG)&&(mS<0||x.s===mS)&&(!q||mQ(x).includes(q)));
+  const hits=CAT_ITEMS.filter(x=>(mG<0||x.g===mG)&&(mS<0||x.s===mS)&&(!ws.length||hit(x)));
   $("mCount").textContent=hits.length?`找到 ${hits.length.toLocaleString()} 項`:"";
-  const shown=raw.length>20?raw.slice(0,20)+"…":raw, scope=mS>=0?CATALOG[mG][1][mS][0]:mG>=0?CATALOG[mG][0]:"", all=scope&&q?CAT_ITEMS.filter(x=>mQ(x).includes(q)).length:0;
+  const shown=raw.length>20?raw.slice(0,20)+"…":raw, scope=mS>=0?CATALOG[mG][1][mS][0]:mG>=0?CATALOG[mG][0]:"", all=scope&&ws.length?CAT_ITEMS.filter(hit).length:0;
   $("mList").innerHTML=hits.length?hits.slice(0,mShown).map(x=>{const k="m:"+x.n,n=cart[k]||0;
     return `<div class="m-row" data-r="${esc(k)}"><div class="m-th" aria-hidden="true">${thumbOf(x)}</div><div class="nm">${esc(x.n)}<small>${esc(CATALOG[x.g][1][x.s][0])}${x.u?`<span class="nw">・單位：${esc(x.u)}</span>`:""}<b class="m-in">${n?`已加 ${n}`:""}</b></small></div><button class="btn btn-ghost" data-k="${esc(k)}" aria-label="加入詢價單：${esc(x.n)}" onclick="addModel(this.dataset.k)"${n>=MAXQ?" disabled":""}>${mBtnTxt(n)}</button></div>`}).join("")
     :`<div class="empty">${scope?`「${esc(scope)}」裡找不到「${esc(shown)}」${all?`，<span class="nw">全部分類有 ${all} 項。</span><br><br><button class="btn btn-primary" onclick="mPick(-1,-1)">看全部分類的 ${all} 項</button>`:"。"}`:`找不到「${esc(shown)}」。`}
