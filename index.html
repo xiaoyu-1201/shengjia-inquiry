@@ -1073,7 +1073,7 @@ const mBtnTxt=n=>n>=MAXQ?`已達上限 ${MAXQ}`:n?"再加 1":"加入詢價單";
 function renderModels(){
   const v=$("view-models");
   if(!v.dataset.ready){v.dataset.ready=1;v.innerHTML=`<button class="btn btn-ghost" onclick="navInSite?history.back():go('shop')">← 返回</button>
-    <h2>全部產品</h2><p class="sub">店裡有在賣的冷凍空調材料，共 ${CAT_N.toLocaleString()} 項。<span class="nw">找到要的，</span>加入詢價單或直接 LINE 問；<span class="nw">找不到也可以問，我們幫您找代替型號。</span><span class="nw">圖片為示意圖。</span></p>
+    <h2>全部產品</h2><p class="sub">店裡有在賣的冷凍空調材料，共 ${CAT_N.toLocaleString()} 項。<span class="nw">找到要的，</span>加入詢價單或直接 LINE 問；<span class="nw">找不到也可以問，我們幫您找代替型號。</span></p>
     <div class="m-tools"><input class="search" id="mq" type="search" value="" maxlength="50" placeholder="打品名或型號，例如 ZB26、膨脹閥" oninput="mShown=60;drawModels()" aria-label="搜尋全部產品"><div class="m-brands" id="mGroups" role="group" aria-label="大分類"></div><div class="m-brands m-subs" id="mSubs" role="group" aria-label="小分類"></div></div>
     <p class="m-count" id="mCount" aria-live="polite"></p><div class="m-list" id="mList"></div><div id="mMore"></div>`}
   if(mPreset){$("mq").value=mPreset[0];mG=CATALOG.findIndex(c=>c[0]===mPreset[1]);mS=-1;mSubAll=false;mShown=60;mPreset=null}
@@ -1104,7 +1104,7 @@ function drawModels(){
 // 全部產品的小圖（12/2 使用者：「沒有圖片啦」）：先用首頁那 14 張 AI 示意圖對到小分類，其他用大分類的線條圖示；之後補畫、實拍再換
 const SUB_PHOTO=[[/^冷媒$/,"02"],[/冷凍油|幫浦油/,"15"],[/^(銅管|被覆銅管)$/,"05"],[/保溫管/,"08"],[/電磁/,"11"],[/膨脹/,"12"],[/^乾燥器$/,"13"],[/^溫度開關$/,"14"],[/焊條/,"16"],[/錶組|^壓力錶$/,"17"],[/^(冷凍庫冷凍蒸發器|冷凍庫冷藏蒸發器|高濕度蒸發器|一丞冷排|一丞冷凍冷排|泰勒式冷排|陽極處理冷排|後補式冷排)$/,"20"],[/^吸頂式/,"21"],[/^冷凝器/,"22"],[/^馬達\(/,"23"],[/室外機|^外箱$/,"24"],[/^(手工具|進口工具)$/,"27"],[/^冷氣材料$/,"28"],[/^馬達架/,"31"]];
 const GROUP_ICON={"壓縮機":"壓縮機","冷媒・冷凍油・藥劑":"冷媒","銅管・接頭・保溫":"銅管","閥件":"閥件","工具・儀錶・焊材":"工具耗材"};
-function photoOf(x){if(isComp(x))return "09";const s=CATALOG[x.g][1][x.s][0],m=SUB_PHOTO.find(r=>r[0].test(s));return m?m[1]:""}
+function photoOf(x){return ""}   // 12/3 使用者：AI 示意圖不是自家商品，全部產品先只用線條圖示，等店裡實拍再放照片（tools\photos.py 先不要跑）
 function thumbOf(x){const ph=photoOf(x);return ph?`<img src="img/ai/${ph}.jpg" alt="" loading="lazy" decoding="async">`:ICONS[GROUP_ICON[CATALOG[x.g][0]]||"配件"]}
 function mAskTxt(q){return `【聖佳網站詢問】\n想找：${q||"（請寫下型號或品名）"}\n請問有沒有這個，或可以代替的型號，謝謝。`}
 // 顯示更多：焦點移到新出現的第一列，用鍵盤的人不會跳回頁首
