@@ -435,6 +435,9 @@ body.on-admin .store{display:none}
 .m-list{background:#fff;border-radius:var(--radius);border:1px solid var(--line);overflow:hidden}
 .m-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
 .m-row:first-child{border-top:0}
+.m-th{flex:none;width:52px;height:52px;border-radius:12px;background:var(--ice);display:grid;place-items:center;overflow:hidden}
+.m-th img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.m-th svg{width:34px;height:34px}
 .m-row .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px}
 .m-row .nm small{display:block;color:var(--muted);font-size:12px}
 .m-row .btn{flex:none;padding:8px 14px;font-size:14px;min-height:44px;min-width:108px}
@@ -1070,7 +1073,7 @@ const mBtnTxt=n=>n>=MAXQ?`已達上限 ${MAXQ}`:n?"再加 1":"加入詢價單";
 function renderModels(){
   const v=$("view-models");
   if(!v.dataset.ready){v.dataset.ready=1;v.innerHTML=`<button class="btn btn-ghost" onclick="navInSite?history.back():go('shop')">← 返回</button>
-    <h2>全部產品</h2><p class="sub">店裡有在賣的冷凍空調材料，共 ${CAT_N.toLocaleString()} 項。<span class="nw">找到要的，</span>加入詢價單或直接 LINE 問；<span class="nw">找不到也可以問，我們幫您找代替型號。</span></p>
+    <h2>全部產品</h2><p class="sub">店裡有在賣的冷凍空調材料，共 ${CAT_N.toLocaleString()} 項。<span class="nw">找到要的，</span>加入詢價單或直接 LINE 問；<span class="nw">找不到也可以問，我們幫您找代替型號。</span><span class="nw">圖片為示意圖。</span></p>
     <div class="m-tools"><input class="search" id="mq" type="search" value="" maxlength="50" placeholder="打品名或型號，例如 ZB26、膨脹閥" oninput="mShown=60;drawModels()" aria-label="搜尋全部產品"><div class="m-brands" id="mGroups" role="group" aria-label="大分類"></div><div class="m-brands m-subs" id="mSubs" role="group" aria-label="小分類"></div></div>
     <p class="m-count" id="mCount" aria-live="polite"></p><div class="m-list" id="mList"></div><div id="mMore"></div>`}
   if(mPreset){$("mq").value=mPreset[0];mG=CATALOG.findIndex(c=>c[0]===mPreset[1]);mS=-1;mSubAll=false;mShown=60;mPreset=null}
@@ -1092,12 +1095,17 @@ function drawModels(){
   $("mCount").textContent=hits.length?`找到 ${hits.length.toLocaleString()} 項`:"";
   const shown=raw.length>20?raw.slice(0,20)+"…":raw, scope=mS>=0?CATALOG[mG][1][mS][0]:mG>=0?CATALOG[mG][0]:"", all=scope&&q?CAT_ITEMS.filter(x=>mQ(x).includes(q)).length:0;
   $("mList").innerHTML=hits.length?hits.slice(0,mShown).map(x=>{const k="m:"+x.n,n=cart[k]||0;
-    return `<div class="m-row" data-r="${esc(k)}"><div class="nm">${esc(x.n)}<small>${esc(CATALOG[x.g][1][x.s][0])}${x.u?`<span class="nw">・單位：${esc(x.u)}</span>`:""}<b class="m-in">${n?`已加 ${n}`:""}</b></small></div><button class="btn btn-ghost" data-k="${esc(k)}" aria-label="加入詢價單：${esc(x.n)}" onclick="addModel(this.dataset.k)"${n>=MAXQ?" disabled":""}>${mBtnTxt(n)}</button></div>`}).join("")
+    return `<div class="m-row" data-r="${esc(k)}"><div class="m-th" aria-hidden="true">${thumbOf(x)}</div><div class="nm">${esc(x.n)}<small>${esc(CATALOG[x.g][1][x.s][0])}${x.u?`<span class="nw">・單位：${esc(x.u)}</span>`:""}<b class="m-in">${n?`已加 ${n}`:""}</b></small></div><button class="btn btn-ghost" data-k="${esc(k)}" aria-label="加入詢價單：${esc(x.n)}" onclick="addModel(this.dataset.k)"${n>=MAXQ?" disabled":""}>${mBtnTxt(n)}</button></div>`}).join("")
     :`<div class="empty">${scope?`「${esc(scope)}」裡找不到「${esc(shown)}」${all?`，<span class="nw">全部分類有 ${all} 項。</span><br><br><button class="btn btn-primary" onclick="mPick(-1,-1)">看全部分類的 ${all} 項</button>`:"。"}`:`找不到「${esc(shown)}」。`}
       ${all?"":`<br>可以拍照或把型號用 LINE 傳給我們，<span class="nw">我們幫您找。</span><br><br><button class="btn btn-line" data-q="${esc(raw)}" onclick="sendLine(mAskTxt(this.dataset.q))">用 LINE 問</button>`}</div>`;
   if(fk){const el=[...document.querySelectorAll("#view-models [data-k],#view-models [data-f]")].find(x=>(x.dataset.k||x.dataset.f)===fk);if(el)el.focus({preventScroll:true})}
   $("mMore").innerHTML=hits.length>mShown?`<button class="btn btn-ghost m-more" onclick="mMoreClick()">${hits.length-mShown<=100?`顯示剩下 ${hits.length-mShown} 項`:`再顯示 100 項（還有 ${(hits.length-mShown).toLocaleString()} 項）`}</button>`:"";
 }
+// 全部產品的小圖（12/2 使用者：「沒有圖片啦」）：先用首頁那 14 張 AI 示意圖對到小分類，其他用大分類的線條圖示；之後補畫、實拍再換
+const SUB_PHOTO=[[/^冷媒$/,"02"],[/冷凍油|幫浦油/,"15"],[/^(銅管|被覆銅管)$/,"05"],[/保溫管/,"08"],[/電磁/,"11"],[/膨脹/,"12"],[/^乾燥器$/,"13"],[/^溫度開關$/,"14"],[/焊條/,"16"],[/錶組|^壓力錶$/,"17"]];
+const GROUP_ICON={"壓縮機":"壓縮機","冷媒・冷凍油・藥劑":"冷媒","銅管・接頭・保溫":"銅管","閥件":"閥件","工具・儀錶・焊材":"工具耗材"};
+function photoOf(x){if(isComp(x))return "09";const s=CATALOG[x.g][1][x.s][0],m=SUB_PHOTO.find(r=>r[0].test(s));return m?m[1]:""}
+function thumbOf(x){const ph=photoOf(x);return ph?`<img src="img/ai/${ph}.jpg" alt="" loading="lazy" decoding="async">`:ICONS[GROUP_ICON[CATALOG[x.g][0]]||"配件"]}
 function mAskTxt(q){return `【聖佳網站詢問】\n想找：${q||"（請寫下型號或品名）"}\n請問有沒有這個，或可以代替的型號，謝謝。`}
 // 顯示更多：焦點移到新出現的第一列，用鍵盤的人不會跳回頁首
 function mMoreClick(){const n=mShown;mShown+=100;drawModels();const b=document.querySelectorAll("#mList [data-k]")[n];if(b)b.focus()}
