@@ -430,8 +430,13 @@ body.on-admin .store{display:none}
 .m-subs .cat.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .m-subs .m-subs-more{background:#fff;border-color:var(--blue);color:var(--blue)}
 @media (pointer:coarse){#view-models .cat{min-height:44px}}
-.m-in{color:var(--blue);font-weight:700;margin-left:8px}
-.m-in:empty{display:none}
+.m-ctl{flex:none;width:132px;display:flex;justify-content:flex-end}
+.m-ctl>.btn{width:100%}
+.m-ctl .m-qty{width:100%;height:44px;box-sizing:border-box;align-items:stretch;border-color:var(--blue);border-radius:999px} /* 外框固定 44，跟「加入詢價單」一樣高，換來換去下面的列不會跳 */
+.m-ctl .m-qty :focus-visible{outline-offset:-3px}
+.m-ctl .m-qty button{width:44px;height:auto;flex:none}
+.m-ctl .m-qty input{flex:1;min-width:0;width:auto;height:auto;font-size:16px}
+.m-ctl .m-qty button:disabled{opacity:.35;cursor:not-allowed}
 .m-list{background:#fff;border-radius:var(--radius);border:1px solid var(--line);overflow:hidden}
 .m-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
 .m-row:first-child{border-top:0}
@@ -441,8 +446,9 @@ body.on-admin .store{display:none}
 .m-th.zm{border:0;padding:0;cursor:zoom-in;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
 .m-row .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px}
 .m-row .nm small{display:block;color:var(--muted);font-size:12px}
-.m-row .btn{flex:none;padding:8px 14px;font-size:14px;min-height:44px;min-width:108px}
-.m-row .btn:disabled{border-color:var(--line);color:var(--muted);cursor:not-allowed}
+.m-row .m-ctl .btn{padding:8px 14px;font-size:14px;min-height:44px}
+/* 手機：按鈕放品名下面，品名才不會被擠成三、四行 */
+@media (max-width:520px){.m-row{display:grid;grid-template-columns:52px 1fr;column-gap:12px;row-gap:8px;align-items:start}.m-row .m-th{grid-row:span 2}.m-ctl{grid-column:2;justify-content:flex-start}}
 .m-more{display:block;margin:12px auto 0}
 .m-link{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:0 0 14px;cursor:pointer;width:100%;font:inherit;color:inherit;text-align:left}
 .m-link b{display:block}
@@ -991,8 +997,9 @@ function renderCart(){
     <p class="inq-tip">共 ${ids.length} 項。按下面的按鈕會打開聖佳的 LINE，清單自動帶入；我們在營業時間內用 LINE 回覆報價。送出不是訂購，也不用付款。</p>
     <button class="btn btn-line" style="width:100%;margin-top:8px;min-height:48px" onclick="openCheckout()">用 LINE 傳出詢價單</button>`;
 }
-function chg(id,d){cart[id]=clampQ(Math.max(0,(cart[id]||0)+d));if(!cart[id])delete cart[id];renderCart();renderHeader()}
-function setQ(id,v){const n=parseInt(v)||0;if(n>0){cart[id]=clampQ(n);const el=[...document.querySelectorAll("#cartBody input[data-k]")].find(x=>x.dataset.k===String(id));if(el)el.value=cart[id];renderHeader()}else{delete cart[id];renderHeader();setTimeout(renderCart)}} // 等這一下點擊跑完再重畫，按到的按鈕才不會被換掉
+function chg(id,d){cart[id]=clampQ(Math.max(0,(cart[id]||0)+d));if(!cart[id]){delete cart[id];toast("已從詢價單移除")}renderCart();renderHeader()}
+function setQ(id,v){v=String(v).normalize("NFKC").trim();if(!/^\d+$/.test(v)){renderHeader();setTimeout(renderCart);return} // 打錯字、清空：數字還原，不要直接刪掉
+  const n=parseInt(v,10);if(n>0){cart[id]=clampQ(n);const el=[...document.querySelectorAll("#cartBody input[data-k]")].find(x=>x.dataset.k===String(id));if(el)el.value=cart[id];renderHeader()}else{delete cart[id];toast("已從詢價單移除");renderHeader();setTimeout(renderCart)}} // 等這一下點擊跑完再重畫，按到的按鈕才不會被換掉
 function removeItem(id){delete cart[id];renderCart();renderHeader()}
 
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1070,7 +1077,9 @@ let mG=-1, mS=-1, mShown=60, mSubAll=false, mPreset=null;
 const mNorm=s=>s.normalize("NFKC").toLowerCase().replace(/弁/g,"閥").replace(/机/g,"機").replace(/煤/g,"媒").replace(/漲/g,"脹").replace(/[\s\-\/()（）]/g,"");
 const mQ=x=>x.q||(x.q=mNorm(x.n+CATALOG[x.g][1][x.s][0]));
 const M_SUBS=12; // 小分類多的（閥件 38 個）先顯示前 12 個，不然電腦上會排成一面按鈕牆
-const mBtnTxt=n=>n>=MAXQ?`已達上限 ${MAXQ}`:n?"再加 1":"加入詢價單";
+// 12/3 使用者：「多按一個怎麼辦」→ 加過的列換成「− 數量 ＋」（跟詢價單裡一樣，可以減、可以直接打數字），減到 0 就移除；k、nm 要先 esc
+const mCtl=(k,n,nm)=>n?`<div class="qty m-qty"><button data-k="${k}" onclick="chg(this.dataset.k,-1)" aria-label="減少數量：${nm}">−</button><input value="${n}" data-k="${k}" onchange="setQ(this.dataset.k,this.value)" inputmode="numeric" aria-label="數量：${nm}"><button data-k="${k}" onclick="chg(this.dataset.k,1)" aria-label="增加數量：${nm}"${n>=MAXQ?" disabled":""}>+</button></div>`
+  :`<button class="btn btn-ghost" data-k="${k}" aria-label="加入詢價單：${nm}" onclick="addModel(this.dataset.k)">加入詢價單</button>`;
 function renderModels(){
   const v=$("view-models");
   if(!v.dataset.ready){v.dataset.ready=1;v.innerHTML=`<button class="btn btn-ghost" onclick="navInSite?history.back():go('shop')">← 返回</button>
@@ -1082,7 +1091,7 @@ function renderModels(){
 }
 function mPick(g,s){if(g!==mG)mSubAll=false;mG=g;mS=s;mShown=60;drawModels()}
 function drawModels(){
-  const a=document.activeElement, fk=a&&a.closest&&a.closest("#view-models [data-k],#view-models [data-f]")?(a.dataset.k||a.dataset.f):null;
+  const a=document.activeElement, fk=a&&a.closest&&a.closest("#view-models [data-k],#view-models [data-f]")?(a.dataset.k||a.dataset.f):null, fi=fk?[...a.parentNode.children].indexOf(a):0; // 一列的 − 數量 ＋ 同一個 data-k，要記第幾個
   const raw=$("mq").value.trim(), q=mNorm(raw), ws=raw.split(/\s+/).map(mNorm).filter(Boolean), hit=x=>ws.every(w=>mQ(x).includes(w)), gs=$("mGroups"), ss=$("mSubs"), gl=gs.scrollLeft, sl=ss.dataset.g==mG?ss.scrollLeft:0;
   const chip=(on,f,click,html)=>`<button class="cat ${on?"on":""}" data-f="${f}" aria-pressed="${on}" onclick="${click}">${html}</button>`;
   gs.innerHTML=[chip(mG<0,"g-1","mPick(-1,-1)",`全部（${CAT_N.toLocaleString()}）`),...CATALOG.map((g,i)=>chip(mG===i,"g"+i,`mPick(${i},-1)`,`${esc(g[0])}（${G_N[i].toLocaleString()}）`))].join("");
@@ -1096,10 +1105,10 @@ function drawModels(){
   $("mCount").textContent=hits.length?`找到 ${hits.length.toLocaleString()} 項`:"";
   const shown=raw.length>20?raw.slice(0,20)+"…":raw, scope=mS>=0?CATALOG[mG][1][mS][0]:mG>=0?CATALOG[mG][0]:"", all=scope&&ws.length?CAT_ITEMS.filter(hit).length:0;
   $("mList").innerHTML=hits.length?hits.slice(0,mShown).map(x=>{const k="m:"+x.n,n=cart[k]||0;
-    return `<div class="m-row" data-r="${esc(k)}">${x.p?`<button class="m-th zm" data-n="${esc(x.n)}" onclick="zoomModel(this,this.dataset.n)" aria-label="放大看照片：${esc(x.n)}">${thumbOf(x)}</button>`:`<div class="m-th" aria-hidden="true">${thumbOf(x)}</div>`}<div class="nm">${esc(x.n)}<small>${esc(CATALOG[x.g][1][x.s][0])}${x.u?`<span class="nw">・單位：${esc(x.u)}</span>`:""}<b class="m-in">${n?`已加 ${n}`:""}</b></small></div><button class="btn btn-ghost" data-k="${esc(k)}" aria-label="加入詢價單：${esc(x.n)}" onclick="addModel(this.dataset.k)"${n>=MAXQ?" disabled":""}>${mBtnTxt(n)}</button></div>`}).join("")
+    return `<div class="m-row" data-r="${esc(k)}">${x.p?`<button class="m-th zm" data-n="${esc(x.n)}" onclick="zoomModel(this,this.dataset.n)" aria-label="放大看照片：${esc(x.n)}">${thumbOf(x)}</button>`:`<div class="m-th" aria-hidden="true">${thumbOf(x)}</div>`}<div class="nm">${esc(x.n)}<small>${esc(CATALOG[x.g][1][x.s][0])}${x.u?`<span class="nw">・單位：${esc(x.u)}</span>`:""}</small></div><div class="m-ctl">${mCtl(esc(k),n,esc(x.n))}</div></div>`}).join("")
     :`<div class="empty">${scope?`「${esc(scope)}」裡找不到「${esc(shown)}」${all?`，<span class="nw">全部分類有 ${all} 項。</span><br><br><button class="btn btn-primary" onclick="mPick(-1,-1)">看全部分類的 ${all} 項</button>`:"。"}`:`找不到「${esc(shown)}」。`}
       ${all?"":`<br>可以拍照或把型號用 LINE 傳給我們，<span class="nw">我們幫您找。</span><br><br><button class="btn btn-line" data-q="${esc(raw)}" onclick="sendLine(mAskTxt(this.dataset.q))">用 LINE 問</button>`}</div>`;
-  if(fk){const el=[...document.querySelectorAll("#view-models [data-k],#view-models [data-f]")].find(x=>(x.dataset.k||x.dataset.f)===fk);if(el)el.focus({preventScroll:true})}
+  if(fk){const els=[...document.querySelectorAll("#view-models [data-k],#view-models [data-f]")].filter(x=>(x.dataset.k||x.dataset.f)===fk),el=els[fi]||els[0];if(el)el.focus({preventScroll:true})}
   $("mMore").innerHTML=hits.length>mShown?`<button class="btn btn-ghost m-more" onclick="mMoreClick()">${hits.length-mShown<=100?`顯示剩下 ${hits.length-mShown} 項`:`再顯示 100 項（還有 ${(hits.length-mShown).toLocaleString()} 項）`}</button>`:"";
 }
 // 全部產品的小圖（12/2 使用者：「沒有圖片啦」）：先用首頁那 14 張 AI 示意圖對到小分類，其他用大分類的線條圖示；之後補畫、實拍再換
@@ -1110,10 +1119,14 @@ function thumbOf(x){return x.p?`<img src="img/p/${x.p}.jpg" alt="" loading="lazy
 function zoomModel(el,n){const x=MODEL_BY.get(n);if(!x||!x.p)return;curSlides=[`<img src="img/p/${x.p}.jpg" alt="${esc(x.n)}">`];openViewer(0,el)}
 function mAskTxt(q){return `【聖佳網站詢問】\n想找：${q||"（請寫下型號或品名）"}\n請問有沒有這個，或可以代替的型號，謝謝。`}
 // 顯示更多：焦點移到新出現的第一列，用鍵盤的人不會跳回頁首
-function mMoreClick(){const n=mShown;mShown+=100;drawModels();const b=document.querySelectorAll("#mList [data-k]")[n];if(b)b.focus()}
-// 只更新清單上的按鈕和「已加 N」，不重畫整個清單（全部展開 3,000 多列時，整個重畫會卡）
-function mSync(){document.querySelectorAll("#mList .m-row").forEach(r=>{const n=cart[r.dataset.r]||0,b=r.querySelector("button[data-k]");b.textContent=mBtnTxt(n);b.disabled=n>=MAXQ;r.querySelector(".m-in").textContent=n?`已加 ${n}`:""})}
-function addModel(k){if(!itemOf(k))return;if((cart[k]||0)>=MAXQ){clampQ(MAXQ+1);return}cart[k]=(cart[k]||0)+1;renderHeader();toast(`已加入詢價單（共 ${cart[k]}）`)}
+function mMoreClick(){const n=mShown;mShown+=100;drawModels();const r=document.querySelectorAll("#mList .m-row")[n],b=r&&r.querySelector(".m-ctl button:last-child");if(b)b.focus()}  // 「加入」或 ＋，按 Enter 不會變成減
+// 只更新每列右邊的按鈕／數量，不重畫整個清單（全部展開 3,000 多列時，整個重畫會卡）
+// 「加入」⇄「− 數量 ＋」切換時焦點跟著走：加入後停在 ＋（連按就是再加），減到 0 停在「加入詢價單」
+function mSync(){document.querySelectorAll("#mList .m-row").forEach(r=>{const k=r.dataset.r,n=cart[k]||0,c=r.querySelector(".m-ctl"),inp=c.querySelector("input");
+  if(!!n===!!inp){if(inp){inp.value=n;const p=c.lastElementChild.lastElementChild;if(n>=MAXQ&&document.activeElement===p)inp.focus();p.disabled=n>=MAXQ}return} // 到上限 ＋ 停用前先把焦點移到數量，不要掉到頁面
+  // 打 0 再按 Tab：change 觸發時焦點在 body，也算這一列
+  const ae=document.activeElement,had=c.contains(ae)||ae===document.body;c.innerHTML=mCtl(esc(k),n,esc(k.slice(2)));if(had){const b=n?c.querySelector("button:last-child"):c.querySelector("button");b&&b.focus({preventScroll:true})}})}
+function addModel(k){if(!itemOf(k))return;if((cart[k]||0)>=MAXQ){clampQ(MAXQ+1);return}cart[k]=(cart[k]||0)+1;renderHeader();toast("已加入詢價單")}
 function goModels(q,g){mPreset=[q||"",g||""];return nav("models")}
 // 商品列表上方的入口：帶到對應的大分類（有搜尋字就帶搜尋字、找全部）
 const SHOP_G={"冷媒":"冷媒・冷凍油・藥劑","銅管":"銅管・接頭・保溫","壓縮機":"壓縮機","閥件":"閥件","工具耗材":"工具・儀錶・焊材"};
